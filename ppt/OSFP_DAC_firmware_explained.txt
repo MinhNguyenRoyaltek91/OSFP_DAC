@@ -1,0 +1,311 @@
+================================================================================
+OSFP DAC FIRMWARE  -  SIMPLE EXPLANATION
+EFM8BB50 MCU, internal version V09
+Open this file with Notepad. Read from top to bottom.
+================================================================================
+
+This document explains the firmware in the OSFP DAC cable plug so someone
+who did not write the code can still understand it.
+
+
+--------------------------------------------------------------------------------
+1. WHAT IS THIS PRODUCT?
+--------------------------------------------------------------------------------
+
+OSFP = Octal Small Form Factor Pluggable
+     = the SHAPE of the plug (like USB-C). It is NOT a chip.
+     = 8 high-speed lanes, used for 400G / 800G in data centers.
+
+DAC  = Direct Attach Copper
+     = a short copper cable (about 0.5 m to 3 m).
+     = NOT "digital-to-analog converter".
+     = no fiber, no laser.
+
+OSFP DAC = copper cable with OSFP plugs on the ends.
+
+The 800G traffic goes on the COPPER WIRES.
+The small MCU (EFM8) does NOT process 800G.
+The MCU only answers: "who am I?" (vendor, serial number, cable type).
+
+
+--------------------------------------------------------------------------------
+2. TWO MCUs  (WHY YOUR COWORKER TALKS ABOUT ANOTHER BOARD)
+--------------------------------------------------------------------------------
+
+There are two brains, on two different sides of I2C:
+
+  [ Switch / test board ]                    [ OSFP DAC cable ]
+  MCU #1  = I2C MASTER                       MCU #2  = this firmware
+  starts every I2C transfer                  EFM8BB50, I2C SLAVE
+                                             address 0xA0
+
+People in the lab often say "transceiver" for any OSFP module,
+even when it is only a copper DAC.
+
+This repository is ONLY MCU #2 (the slave inside the plug).
+
+
+--------------------------------------------------------------------------------
+3. THE CHIP  (EFM8BB50)
+--------------------------------------------------------------------------------
+
+Part name: EFM8BB50F16G
+  F16 means about 16 KB of flash.  NOT 8 GB.  NOT related to "octal".
+
+"Octal" in OSFP = 8 lanes of network traffic, not 8 GB of memory.
+
+Firmware size is about 3.2 KB.
+RAM holds a 256-byte table the host reads over I2C.
+
+On this 8051 chip:
+  "code"   = flash (kept after power off)   example: factory default tables
+  "xdata"  = RAM   (lost after power off)   example: cmis_page_buffer[256]
+
+
+The MCU cannot run Windows-style threads. Only main() + interrupts.
+
+
+--------------------------------------------------------------------------------
+4. ONE FLASH CHIP, TWO JOBS
+--------------------------------------------------------------------------------
+
+Same flash, different addresses:
+
+  0x0000   FIRMWARE   the C program (.hex)
+           You change this only with a debugger / factory programmer.
+           I2C cannot replace the program.
+           There is NO update over Wi-Fi / "over the air".
+
+  0x1000   Page A     "EEPROM" data (serial number, vendor, ...)
+  0x1800   Page B     copies for wear-leveling
+  0x2000   Page C
+
+"EEPROM" here is not a second chip. It is a fake EEPROM:
+  - live copy in RAM     (I2C reads/writes this)
+  - saved copy in flash  (survives unplug)
+
+
+--------------------------------------------------------------------------------
+5. CMIS  (WHAT THE HOST READS)
+--------------------------------------------------------------------------------
+
+CMIS = Common Management Interface Specification
+     = the rule book: which byte means what.
+
+  Byte 0     = module type   (0x19 = OSFP800)
+  Bytes 128+ = vendor name, part number, serial number
+  Bytes 253-254 = how many times the module was powered / reset
+
+cmis.c stores the factory defaults in flash ("code" arrays)
+and copies them into RAM at boot.
+
+Password (I2C bytes 122-125):
+  default          = read only
+  module password  = may write vendor fields
+  supervisor       = may write the whole 256 bytes
+
+
+--------------------------------------------------------------------------------
+6. HOW I2C WORKS  (0xA0 AND 0xA1)
+--------------------------------------------------------------------------------
+
+Same chip. The last bit means write or read:
+
+  0xA0 = host SENDS bytes   (write)
+  0xA1 = MCU  SENDS bytes   (read)
+
+Write serial number:
+  START  0xA0  offset=166  'A' 'B' 'C' ...  STOP
+
+Read identity:
+  START  0xA0  offset=0    START  0xA1  data data ...  STOP
+  First 0xA0 tells the MCU WHERE to start.
+  Then 0xA1 asks the MCU to send those bytes.
+
+You will NOT see i2c_write() in main().
+This MCU is a slave. Communication is in Interrupts.c
+function SMBUS0_ISR. Silicon Labs calls I2C "SMBus".
+
+main() only waits. After STOP, if a write was allowed,
+main() saves RAM to flash.
+
+
+--------------------------------------------------------------------------------
+7. FLASH PAGE SIZE
+--------------------------------------------------------------------------------
+
+Hardware flash PAGE = 2048 bytes.
+Erase always clears 2048 bytes. You cannot erase only 300 bytes.
+
+Page A starts at 0x1000
+Page B starts at 0x1800
+Page C starts at 0x2000
+
+"CMIS page" is a different word: 128 bytes in the EEPROM map.
+Do not mix them.
+
+
+--------------------------------------------------------------------------------
+8. ORIGINAL WEAR-LEVELING  (WHAT V09 ACTUALLY DOES)
+--------------------------------------------------------------------------------
+
+Idea: do not write the same flash spot every time.
+Rotate A -> B -> C.
+
+Every save:
+  1. Erase the NEXT 2048-byte page
+  2. Write about 280 bytes (CMIS + header + counter) at the start
+  3. The rest of the 2048 bytes stay 0xFF (unused)
+  4. That next page becomes the live one
+  5. The old page is still valid (backup if power fails)
+
+This does NOT make the erase smaller. Erase is still 2048.
+The improvement:
+  - wear is SHARED (each page erased 1/3 as often)
+  - the previous copy still exists during the write
+
+Example: 30 000 saves
+  Only page A:     A erased 30 000 times
+  Rotate A,B,C:    each page erased about 10 000 times
+
+Three pages, not three pieces of ONE page.
+If you split one page into 3 parts, one erase would wipe all 3 parts.
+Three hardware pages = three independent erase units. That is safer.
+
+
+--------------------------------------------------------------------------------
+9. ORIGINAL: HOW THEY KEEP TRACK  (NO SLOT INDEX)
+--------------------------------------------------------------------------------
+
+Original code has ONE record per page. No slot 0/1/2.
+
+Each page has an 8-byte HEADER at page + 280:
+
+  Page    SN / CMIS starts     Header (tracking bytes)
+  A       0x1000               0x1118
+  B       0x1800               0x1918
+  C       0x2000               0x2118
+
+Header fields:
+  magic     0x5AA5   means "this page finished writing"
+  sequence  1,2,3,4...  bigger number = newer save
+  checksum  in V09 this is written 0 and NOT checked
+  reserved
+
+At boot, wl_find_active_page() reads the 3 headers.
+If magic is 0x5AA5, keep the page with the LARGEST sequence.
+Serial number is at that PAGE START (0x1000 or 0x1800 or 0x2000).
+
+In RAM while running:
+  current_active_page
+  current_sequence
+
+Next save: sequence + 1, erase the NEXT page, write a full new copy.
+
+There is NO byte that stores "I am in slot 2" because original has no slots.
+
+
+--------------------------------------------------------------------------------
+10. SEQUENCE VS SLOT INDEX VS COUNTER  (DO NOT MIX)
+--------------------------------------------------------------------------------
+
+  Slot index 0, 1, 2
+      = which hole ON THIS PAGE
+      = used only in the "safer" idea, NOT in V09 original
+
+  Sequence 1, 2, 3, 4, 5...
+      = which SAVE in the life of the module
+      = biggest = newest
+      = original AND safer both use this
+
+  Counter (power_cycle / insertion)
+      = how many times the MCU booted (plug in / reset)
+      = stored in flash, shown to host as CMIS bytes 253-254
+      = NOT the slot index
+
+
+--------------------------------------------------------------------------------
+11. SAFER IDEA  (NOT LINKED IN V09 BUILD)
+--------------------------------------------------------------------------------
+
+Keep the same 3 pages.
+On ONE page, write many times into empty 0xFF space (no erase).
+When the page is full, write the OTHER page first, THEN erase the full one later.
+
+One record needs about 272 bytes (256 CMIS + 8 header + 8 counter).
+2048 / 272 = about 7 slots per page. That works.
+(The extra file wear_leveling_safer.c currently uses 3 larger slots.
+ 7 slots need a tighter layout.)
+
+7 slots => about 7 times fewer erases than original
+(original: 1 save = 1 erase of the next page).
+
+Tracking for a slot: 8 bytes at a FIXED offset in that slot
+(slot start + 280, or +256 if packed):
+  magic, sequence, checksum
+Data (SN) is at the SLOT START, not at the header.
+Boot scans all slots, picks largest valid sequence.
+
+Write order (important for power loss):
+  1. Write SN / CMIS first
+  2. Write counter
+  3. Calculate checksum from that data
+  4. Write checksum + sequence + magic LAST
+
+If power is lost in the middle:
+  magic is still 0xFF -> boot IGNORES that slot
+  previous sealed slot is still good
+
+If you wrote magic FIRST, a half-written SN could look valid. Do not do that.
+
+
+--------------------------------------------------------------------------------
+12. OTHER MODULES IN SHORT
+--------------------------------------------------------------------------------
+
+flash_operations.c
+  Low-level erase / write / read.
+  Dummy write:  *((uint8_t xdata *)addr) = 0xFF;
+  means "erase the 2048-byte page that contains this address".
+
+power_cycle_counter.c
+  Counts boots. Saves with wear-leveling. Copies into CMIS 253-254.
+
+voltage_monitor.c
+  Would measure Vcc with ADC. Currently DISABLED
+  (#define VOLTAGE_TEMP_MONITOR_ENABLE is commented out).
+
+Firmware update:
+  PC + Simplicity Studio / C2 debugger / factory programmer.
+  Not I2C. Not over the air.
+
+
+--------------------------------------------------------------------------------
+13. MAIN SOURCE FILES
+--------------------------------------------------------------------------------
+
+  OSFP_DAC_main.c         loop; save flash after I2C STOP
+  Interrupts.c            I2C slave (SMBUS0_ISR)
+  InitDevice.c            clocks, pins, SMBus, watchdog
+  cmis.c                  default EEPROM map, password, load from flash
+  flash_operations.c      flash erase/write/read
+  wear_leveling.c         V09: rotate 3 pages
+  power_cycle_counter.c   insertion count
+  voltage_monitor.c       unused
+  wear_leveling_safer.c   extra idea, not used in the official V09 link
+
+
+--------------------------------------------------------------------------------
+14. ONE PARAGRAPH SUMMARY
+--------------------------------------------------------------------------------
+
+This firmware makes an OSFP copper cable look like a CMIS EEPROM on I2C
+address 0xA0. The EFM8 does not carry 800G. Host reads/writes a 256-byte
+RAM table. After a finished I2C write (and password), data is stored in
+flash using three 2048-byte pages in a circle so the old copy remains and
+flash wear is shared. Tracking in V09 is one header per page: magic 0x5AA5
+and a growing sequence number; the largest sequence is the live page.
+
+================================================================================
+End of file
+================================================================================

@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Wear leveling improvement — current vs safer</title>
+  <style>
+    body { font-family: Segoe UI, Arial, sans-serif; margin: 0; background: #e8eef2; color: #1a1a1a; }
+    .slide { background: #fff; width: 960px; min-height: 540px; margin: 24px auto; padding: 28px 40px 32px; box-sizing: border-box; page-break-after: always; border: 1px solid #d0d7de; box-shadow: 0 2px 8px rgba(0,0,0,.06); }
+    h1 { font-size: 28px; margin: 6px 0 10px; color: #0b3d5c; }
+    h2 { font-size: 22px; margin: 0 0 12px; color: #0b3d5c; }
+    p, li { font-size: 16px; line-height: 1.4; }
+    .sub { color: #555; font-size: 15px; margin-top: 0; }
+    .num { color: #888; font-size: 12px; margin: 0 0 6px; }
+    .tag { display: inline-block; background: #0b3d5c; color: #fff; font-size: 12px; padding: 3px 8px; border-radius: 4px; }
+    .bad { color: #a40000; }
+    .good { color: #0a6b2d; }
+    table { border-collapse: collapse; width: 100%; font-size: 15px; }
+    th, td { border: 1px solid #ccc; padding: 7px 9px; text-align: left; vertical-align: top; }
+    th { background: #0b3d5c; color: #fff; }
+    .old { background: #fff4f4; }
+    .new { background: #f3fff6; }
+    pre { background: #f0f3f6; padding: 10px 14px; font-size: 14px; line-height: 1.35; overflow: auto; }
+    .cols { display: flex; gap: 18px; align-items: flex-start; }
+    .cols > div { flex: 1; }
+    .footer { margin-top: 16px; color: #666; font-size: 13px; }
+    .pic { display: block; margin: 8px auto 4px; max-width: 100%; height: auto; }
+    .cap { text-align: center; color: #555; font-size: 13px; margin: 0 0 8px; }
+    ul.tight { margin: 6px 0; padding-left: 20px; }
+    @media print { body { background: #fff; } .slide { border: none; box-shadow: none; margin: 0; } }
+  </style>
+</head>
+<body>
+
+<!-- 1 -->
+<div class="slide">
+  <p class="num">1 / 12</p>
+  <p class="tag">OSFP DAC · EFM8BB50 · V09</p>
+  <h1>Wear leveling: what we will improve</h1>
+  <p class="sub">Pictures compare current file vs safer file</p>
+  <svg class="pic" viewBox="0 0 880 170" width="880" height="170" xmlns="http://www.w3.org/2000/svg">
+    <rect x="20" y="20" width="240" height="120" rx="10" fill="#0b3d5c"/>
+    <text x="140" y="55" text-anchor="middle" fill="#fff" font-size="16" font-family="Segoe UI">EFM8BB50 MCU</text>
+    <text x="140" y="80" text-anchor="middle" fill="#cde" font-size="13" font-family="Segoe UI">inside OSFP plug</text>
+    <text x="140" y="108" text-anchor="middle" fill="#fff" font-size="13" font-family="Segoe UI">3 flash pages A B C</text>
+    <polygon points="270,80 310,80 310,70 350,85 310,100 310,90 270,90" fill="#888"/>
+    <rect x="370" y="18" width="220" height="124" rx="8" fill="#fff4f4" stroke="#c0392b" stroke-width="3"/>
+    <text x="480" y="50" text-anchor="middle" fill="#c0392b" font-size="16" font-weight="bold" font-family="Segoe UI">NOW</text>
+    <text x="480" y="78" text-anchor="middle" fill="#333" font-size="13" font-family="Segoe UI">wear_leveling.c</text>
+    <text x="480" y="100" text-anchor="middle" fill="#333" font-size="13" font-family="Segoe UI">1 save = 1 erase</text>
+    <text x="480" y="122" text-anchor="middle" fill="#333" font-size="13" font-family="Segoe UI">in V09 build</text>
+    <polygon points="600,80 640,80 640,70 680,85 640,100 640,90 600,90" fill="#888"/>
+    <rect x="700" y="18" width="160" height="124" rx="8" fill="#f3fff6" stroke="#1e8449" stroke-width="3"/>
+    <text x="780" y="50" text-anchor="middle" fill="#1e8449" font-size="16" font-weight="bold" font-family="Segoe UI">SAFER</text>
+    <text x="780" y="78" text-anchor="middle" fill="#333" font-size="13" font-family="Segoe UI">3 slots / page</text>
+    <text x="780" y="100" text-anchor="middle" fill="#333" font-size="13" font-family="Segoe UI">header last</text>
+    <text x="780" y="122" text-anchor="middle" fill="#333" font-size="13" font-family="Segoe UI">not linked yet</text>
+  </svg>
+  <p class="cap">Same chip, same 3 pages — only the save method changes</p>
+  <p class="footer">All Best · OSFP DAC firmware</p>
+</div>
+
+<!-- 2 -->
+<div class="slide">
+  <p class="num">2 / 12</p>
+  <h2>Picture: where data lives in flash</h2>
+  <svg class="pic" viewBox="0 0 880 280" width="880" height="280" xmlns="http://www.w3.org/2000/svg">
+    <text x="20" y="24" fill="#0b3d5c" font-size="15" font-weight="bold" font-family="Segoe UI">EFM8BB50 flash map</text>
+    <rect x="20" y="40" width="840" height="70" rx="6" fill="#d5d8dc" stroke="#555"/>
+    <text x="440" y="70" text-anchor="middle" font-size="18" font-family="Segoe UI">Firmware (.hex)  —  0x0000</text>
+    <text x="440" y="94" text-anchor="middle" font-size="13" fill="#555" font-family="Segoe UI">code, not EEPROM  ·  do not erase here</text>
+    <rect x="20" y="130" width="260" height="110" rx="6" fill="#5dade2" stroke="#1a5276" stroke-width="2"/>
+    <text x="150" y="165" text-anchor="middle" fill="#fff" font-size="20" font-weight="bold" font-family="Segoe UI">Page A</text>
+    <text x="150" y="190" text-anchor="middle" fill="#eaf" font-size="14" font-family="Segoe UI">0x1000</text>
+    <text x="150" y="214" text-anchor="middle" fill="#fff" font-size="13" font-family="Segoe UI">2048 bytes</text>
+    <rect x="310" y="130" width="260" height="110" rx="6" fill="#58d68d" stroke="#1d8348" stroke-width="2"/>
+    <text x="440" y="165" text-anchor="middle" fill="#fff" font-size="20" font-weight="bold" font-family="Segoe UI">Page B</text>
+    <text x="440" y="190" text-anchor="middle" fill="#eaf6" font-size="14" font-family="Segoe UI">0x1800</text>
+    <text x="440" y="214" text-anchor="middle" fill="#fff" font-size="13" font-family="Segoe UI">2048 bytes</text>
+    <rect x="600" y="130" width="260" height="110" rx="6" fill="#f5b041" stroke="#b9770e" stroke-width="2"/>
+    <text x="730" y="165" text-anchor="middle" fill="#fff" font-size="20" font-weight="bold" font-family="Segoe UI">Page C</text>
+    <text x="730" y="190" text-anchor="middle" fill="#fff8" font-size="14" font-family="Segoe UI">0x2000</text>
+    <text x="730" y="214" text-anchor="middle" fill="#fff" font-size="13" font-family="Segoe UI">2048 bytes</text>
+  </svg>
+  <p class="cap">CMIS + power-cycle counter rotate on A / B / C. Each erase wears that page.</p>
+</div>
+
+<!-- 3 -->
+<div class="slide">
+  <p class="num">3 / 12</p>
+  <h2>Picture: current design — one full page per save</h2>
+  <svg class="pic" viewBox="0 0 880 250" width="880" height="250" xmlns="http://www.w3.org/2000/svg">
+    <!-- boxes -->
+    <rect x="30" y="30" width="180" height="90" rx="8" fill="#5dade2"/>
+    <text x="120" y="68" text-anchor="middle" fill="#fff" font-size="18" font-weight="bold" font-family="Segoe UI">Page A</text>
+    <text x="120" y="92" text-anchor="middle" fill="#eef" font-size="13" font-family="Segoe UI">1 record (used)</text>
+    <rect x="350" y="30" width="180" height="90" rx="8" fill="#e74c3c"/>
+    <text x="440" y="62" text-anchor="middle" fill="#fff" font-size="16" font-weight="bold" font-family="Segoe UI">ERASE Page B</text>
+    <text x="440" y="86" text-anchor="middle" fill="#fff" font-size="13" font-family="Segoe UI">then write 1 record</text>
+    <rect x="670" y="30" width="180" height="90" rx="8" fill="#f5b041"/>
+    <text x="760" y="68" text-anchor="middle" fill="#fff" font-size="18" font-weight="bold" font-family="Segoe UI">Page C</text>
+    <text x="760" y="92" text-anchor="middle" fill="#fff8" font-size="13" font-family="Segoe UI">spare / old</text>
+    <polygon points="220,75 340,75 340,65 360,80 340,95 340,85 220,85" fill="#c0392b"/>
+    <polygon points="540,75 660,75 660,65 680,80 660,95 660,85 540,85" fill="#888"/>
+    <text x="440" y="150" text-anchor="middle" fill="#c0392b" font-size="15" font-family="Segoe UI">Every save does this: erase NEXT page, then write</text>
+    <!-- inside page -->
+    <rect x="80" y="170" width="720" height="60" rx="6" fill="#fdebd0" stroke="#b9770e"/>
+    <rect x="90" y="180" width="430" height="40" fill="#5dade2"/>
+    <text x="305" y="206" text-anchor="middle" fill="#fff" font-size="14" font-family="Segoe UI">CMIS data</text>
+    <rect x="520" y="180" width="120" height="40" fill="#8e44ad"/>
+    <text x="580" y="206" text-anchor="middle" fill="#fff" font-size="13" font-family="Segoe UI">Header</text>
+    <rect x="640" y="180" width="150" height="40" fill="#1abc9c"/>
+    <text x="715" y="206" text-anchor="middle" fill="#fff" font-size="13" font-family="Segoe UI">Counter</text>
+  </svg>
+  <p class="cap">One page = one record. Checksum exists but is 0 and never checked.</p>
+</div>
+
+<!-- 4 -->
+<div class="slide">
+  <p class="num">4 / 12</p>
+  <h2 class="bad">Picture: power cut on current code — danger</h2>
+  <svg class="pic" viewBox="0 0 880 300" width="880" height="300" xmlns="http://www.w3.org/2000/svg">
+    <text x="440" y="22" text-anchor="middle" font-size="14" fill="#555" font-family="Segoe UI">Time →</text>
+    <rect x="20" y="40" width="200" height="80" rx="8" fill="#58d68d"/>
+    <text x="120" y="75" text-anchor="middle" fill="#fff" font-size="15" font-weight="bold" font-family="Segoe UI">1. A is good</text>
+    <text x="120" y="98" text-anchor="middle" fill="#fff" font-size="12" font-family="Segoe UI">old valid data</text>
+    <polygon points="230,80 270,80 270,70 300,90 270,110 270,100 230,100" fill="#888"/>
+    <rect x="310" y="40" width="200" height="80" rx="8" fill="#e74c3c"/>
+    <text x="410" y="75" text-anchor="middle" fill="#fff" font-size="15" font-weight="bold" font-family="Segoe UI">2. Erase B</text>
+    <text x="410" y="98" text-anchor="middle" fill="#fff" font-size="12" font-family="Segoe UI">B is now empty 0xFF</text>
+    <polygon points="520,80 560,80 560,70 590,90 560,110 560,100 520,100" fill="#888"/>
+    <rect x="600" y="28" width="260" height="104" rx="8" fill="#922b21" stroke="#f1c40f" stroke-width="3"/>
+    <text x="730" y="58" text-anchor="middle" fill="#f1c40f" font-size="22" font-family="Segoe UI">⚡ POWER CUT</text>
+    <text x="730" y="84" text-anchor="middle" fill="#fff" font-size="13" font-family="Segoe UI">B not finished</text>
+    <text x="730" y="108" text-anchor="middle" fill="#fff" font-size="13" font-family="Segoe UI">header / counter incomplete</text>
+    <rect x="80" y="180" width="320" height="100" rx="8" fill="#d5f5e3" stroke="#1e8449"/>
+    <text x="240" y="215" text-anchor="middle" font-size="15" font-family="Segoe UI">Boot: A still OK</text>
+    <text x="240" y="242" text-anchor="middle" font-size="13" fill="#555" font-family="Segoe UI">but only ONE good copy left</text>
+    <rect x="480" y="180" width="320" height="100" rx="8" fill="#fadbd8" stroke="#c0392b"/>
+    <text x="640" y="215" text-anchor="middle" font-size="15" font-family="Segoe UI">If header written too early</text>
+    <text x="640" y="242" text-anchor="middle" font-size="13" fill="#555" font-family="Segoe UI">B may look “new” but data is bad</text>
+  </svg>
+</div>
+
+<!-- 5 -->
+<div class="slide">
+  <p class="num">5 / 12</p>
+  <h2 class="good">Picture: safer — 3 slots in the same page</h2>
+  <svg class="pic" viewBox="0 0 880 310" width="880" height="310" xmlns="http://www.w3.org/2000/svg">
+    <rect x="40" y="20" width="800" height="270" rx="10" fill="#eafaf1" stroke="#1e8449" stroke-width="3"/>
+    <text x="440" y="48" text-anchor="middle" font-size="16" font-weight="bold" font-family="Segoe UI">One flash page = 2048 bytes  (example: Page A)</text>
+    <rect x="70" y="70" width="230" height="160" rx="8" fill="#27ae60"/>
+    <text x="185" y="115" text-anchor="middle" fill="#fff" font-size="22" font-weight="bold" font-family="Segoe UI">Slot 0</text>
+    <text x="185" y="145" text-anchor="middle" fill="#e8ffe8" font-size="14" font-family="Segoe UI">640 bytes</text>
+    <text x="185" y="172" text-anchor="middle" fill="#fff" font-size="13" font-family="Segoe UI">CMIS + HDR + CNT</text>
+    <text x="185" y="200" text-anchor="middle" fill="#d5f5e3" font-size="13" font-family="Segoe UI">Save 1</text>
+    <rect x="325" y="70" width="230" height="160" rx="8" fill="#2ecc71"/>
+    <text x="440" y="115" text-anchor="middle" fill="#fff" font-size="22" font-weight="bold" font-family="Segoe UI">Slot 1</text>
+    <text x="440" y="145" text-anchor="middle" fill="#e8ffe8" font-size="14" font-family="Segoe UI">640 bytes</text>
+    <text x="440" y="172" text-anchor="middle" fill="#fff" font-size="13" font-family="Segoe UI">still 0xFF until save</text>
+    <text x="440" y="200" text-anchor="middle" fill="#d5f5e3" font-size="13" font-family="Segoe UI">Save 2  NO erase</text>
+    <rect x="580" y="70" width="230" height="160" rx="8" fill="#58d68d"/>
+    <text x="695" y="115" text-anchor="middle" fill="#fff" font-size="22" font-weight="bold" font-family="Segoe UI">Slot 2</text>
+    <text x="695" y="145" text-anchor="middle" fill="#e8ffe8" font-size="14" font-family="Segoe UI">640 bytes</text>
+    <text x="695" y="172" text-anchor="middle" fill="#fff" font-size="13" font-family="Segoe UI">Save 3  NO erase</text>
+    <text x="440" y="262" text-anchor="middle" fill="#555" font-size="13" font-family="Segoe UI">leftover 128 bytes unused   ·   3 × 640 = 1920</text>
+  </svg>
+</div>
+
+<!-- 6 -->
+<div class="slide">
+  <p class="num">6 / 12</p>
+  <h2>Picture: 4 saves — when do we erase?</h2>
+  <svg class="pic" viewBox="0 0 880 320" width="880" height="320" xmlns="http://www.w3.org/2000/svg">
+    <text x="20" y="28" fill="#1e8449" font-size="15" font-weight="bold" font-family="Segoe UI">Safer sequence</text>
+    <!-- save 1 -->
+    <rect x="15" y="45" width="200" height="120" rx="8" fill="#27ae60"/>
+    <text x="115" y="75" text-anchor="middle" fill="#fff" font-size="16" font-weight="bold" font-family="Segoe UI">Save 1</text>
+    <text x="115" y="100" text-anchor="middle" fill="#fff" font-size="13" font-family="Segoe UI">Page A  slot 0</text>
+    <text x="115" y="122" text-anchor="middle" fill="#d5f5e3" font-size="12" font-family="Segoe UI">erase only if needed</text>
+    <text x="115" y="145" text-anchor="middle" fill="#fff" font-size="12" font-family="Segoe UI">header LAST</text>
+    <!-- save 2 -->
+    <rect x="230" y="45" width="200" height="120" rx="8" fill="#2ecc71"/>
+    <text x="330" y="75" text-anchor="middle" fill="#fff" font-size="16" font-weight="bold" font-family="Segoe UI">Save 2</text>
+    <text x="330" y="100" text-anchor="middle" fill="#fff" font-size="13" font-family="Segoe UI">Page A  slot 1</text>
+    <text x="330" y="130" text-anchor="middle" fill="#fff" font-size="14" font-weight="bold" font-family="Segoe UI">NO ERASE</text>
+    <!-- save 3 -->
+    <rect x="445" y="45" width="200" height="120" rx="8" fill="#58d68d"/>
+    <text x="545" y="75" text-anchor="middle" fill="#fff" font-size="16" font-weight="bold" font-family="Segoe UI">Save 3</text>
+    <text x="545" y="100" text-anchor="middle" fill="#fff" font-size="13" font-family="Segoe UI">Page A  slot 2</text>
+    <text x="545" y="130" text-anchor="middle" fill="#fff" font-size="14" font-weight="bold" font-family="Segoe UI">NO ERASE</text>
+    <!-- save 4 -->
+    <rect x="660" y="45" width="200" height="120" rx="8" fill="#1abc9c"/>
+    <text x="760" y="75" text-anchor="middle" fill="#fff" font-size="16" font-weight="bold" font-family="Segoe UI">Save 4</text>
+    <text x="760" y="100" text-anchor="middle" fill="#fff" font-size="13" font-family="Segoe UI">Page B  slot 0</text>
+    <text x="760" y="122" text-anchor="middle" fill="#e8ffe8" font-size="12" font-family="Segoe UI">erase B if not empty</text>
+    <text x="760" y="145" text-anchor="middle" fill="#fff" font-size="12" font-family="Segoe UI">A stays as backup</text>
+    <!-- bottom compare bars -->
+    <text x="20" y="200" font-size="14" font-family="Segoe UI">Erases for 6 saves:</text>
+    <text x="20" y="232" font-size="13" fill="#c0392b" font-family="Segoe UI">Current</text>
+    <rect x="100" y="218" width="360" height="22" fill="#e74c3c"/>
+    <text x="470" y="234" font-size="13" font-family="Segoe UI">6 erases  (every save)</text>
+    <text x="20" y="272" font-size="13" fill="#1e8449" font-family="Segoe UI">Safer</text>
+    <rect x="100" y="258" width="120" height="22" fill="#27ae60"/>
+    <text x="230" y="274" font-size="13" font-family="Segoe UI">2 erases  (about 3× less wear)</text>
+  </svg>
+</div>
+
+<!-- 7 -->
+<div class="slide">
+  <p class="num">7 / 12</p>
+  <h2>Picture: write order — header is the “commit”</h2>
+  <div class="cols">
+    <div>
+      <svg viewBox="0 0 400 280" width="420" height="280" xmlns="http://www.w3.org/2000/svg">
+        <rect x="8" y="8" width="384" height="264" rx="8" fill="#fff4f4" stroke="#c0392b" stroke-width="2"/>
+        <text x="200" y="36" text-anchor="middle" fill="#c0392b" font-size="16" font-weight="bold" font-family="Segoe UI">NOW (risk)</text>
+        <rect x="50" y="55" width="300" height="36" rx="6" fill="#e74c3c"/>
+        <text x="200" y="78" text-anchor="middle" fill="#fff" font-size="14" font-family="Segoe UI">1. Erase next page</text>
+        <rect x="50" y="105" width="300" height="36" rx="6" fill="#e67e22"/>
+        <text x="200" y="128" text-anchor="middle" fill="#fff" font-size="14" font-family="Segoe UI">2. Write CMIS</text>
+        <rect x="50" y="155" width="300" height="36" rx="6" fill="#8e44ad"/>
+        <text x="200" y="178" text-anchor="middle" fill="#fff" font-size="14" font-family="Segoe UI">3. Write HEADER  ← too early</text>
+        <rect x="50" y="205" width="300" height="36" rx="6" fill="#1abc9c"/>
+        <text x="200" y="228" text-anchor="middle" fill="#fff" font-size="14" font-family="Segoe UI">4. Write counter</text>
+      </svg>
+    </div>
+    <div>
+      <svg viewBox="0 0 400 280" width="420" height="280" xmlns="http://www.w3.org/2000/svg">
+        <rect x="8" y="8" width="384" height="264" rx="8" fill="#f3fff6" stroke="#1e8449" stroke-width="2"/>
+        <text x="200" y="36" text-anchor="middle" fill="#1e8449" font-size="16" font-weight="bold" font-family="Segoe UI">SAFER</text>
+        <rect x="50" y="55" width="300" height="36" rx="6" fill="#27ae60"/>
+        <text x="200" y="78" text-anchor="middle" fill="#fff" font-size="14" font-family="Segoe UI">1. Write CMIS into slot</text>
+        <rect x="50" y="105" width="300" height="36" rx="6" fill="#1abc9c"/>
+        <text x="200" y="128" text-anchor="middle" fill="#fff" font-size="14" font-family="Segoe UI">2. Write counter</text>
+        <rect x="50" y="155" width="300" height="50" rx="6" fill="#0b3d5c"/>
+        <text x="200" y="176" text-anchor="middle" fill="#fff" font-size="14" font-family="Segoe UI">3. Write HEADER last</text>
+        <text x="200" y="196" text-anchor="middle" fill="#aed6f1" font-size="12" font-family="Segoe UI">this makes the slot valid</text>
+        <text x="200" y="240" text-anchor="middle" fill="#1e8449" font-size="13" font-family="Segoe UI">Power cut before 3 = ignore slot</text>
+      </svg>
+    </div>
+  </div>
+</div>
+
+<!-- 8 -->
+<div class="slide">
+  <p class="num">8 / 12</p>
+  <h2>Picture: power cut on safer — old data still good</h2>
+  <svg class="pic" viewBox="0 0 880 280" width="880" height="280" xmlns="http://www.w3.org/2000/svg">
+    <rect x="30" y="30" width="360" height="220" rx="10" fill="#d5f5e3" stroke="#1e8449" stroke-width="3"/>
+    <text x="210" y="60" text-anchor="middle" font-size="16" font-weight="bold" font-family="Segoe UI">Page A  (full, old)</text>
+    <rect x="55" y="80" width="310" height="36" rx="5" fill="#27ae60"/>
+    <text x="210" y="104" text-anchor="middle" fill="#fff" font-size="14" font-family="Segoe UI">Slot 0  valid</text>
+    <rect x="55" y="126" width="310" height="36" rx="5" fill="#27ae60"/>
+    <text x="210" y="150" text-anchor="middle" fill="#fff" font-size="14" font-family="Segoe UI">Slot 1  valid</text>
+    <rect x="55" y="172" width="310" height="36" rx="5" fill="#1e8449"/>
+    <text x="210" y="196" text-anchor="middle" fill="#fff" font-size="14" font-family="Segoe UI">Slot 2  latest GOOD  ★</text>
+    <text x="210" y="230" text-anchor="middle" fill="#1e8449" font-size="13" font-family="Segoe UI">kept as backup</text>
+    <rect x="490" y="30" width="360" height="220" rx="10" fill="#fdebd0" stroke="#e67e22" stroke-width="3"/>
+    <text x="670" y="60" text-anchor="middle" font-size="16" font-weight="bold" font-family="Segoe UI">Page B  (new save)</text>
+    <rect x="515" y="80" width="310" height="50" rx="5" fill="#e74c3c"/>
+    <text x="670" y="100" text-anchor="middle" fill="#fff" font-size="14" font-family="Segoe UI">⚡ Slot 0 half written</text>
+    <text x="670" y="120" text-anchor="middle" fill="#fadbd8" font-size="12" font-family="Segoe UI">no valid header → ignored</text>
+    <rect x="515" y="145" width="310" height="36" rx="5" fill="#fbfcfc" stroke="#bbb"/>
+    <text x="670" y="168" text-anchor="middle" fill="#888" font-size="14" font-family="Segoe UI">Slot 1  empty 0xFF</text>
+    <rect x="515" y="192" width="310" height="36" rx="5" fill="#fbfcfc" stroke="#bbb"/>
+    <text x="670" y="215" text-anchor="middle" fill="#888" font-size="14" font-family="Segoe UI">Slot 2  empty 0xFF</text>
+  </svg>
+  <p class="cap">Boot finds highest sequence with magic + checksum. Uses Page A slot 2. Module still works.</p>
+</div>
+
+<!-- 9 -->
+<div class="slide">
+  <p class="num">9 / 12</p>
+  <h2>Picture: checksum check on boot</h2>
+  <svg class="pic" viewBox="0 0 880 300" width="880" height="300" xmlns="http://www.w3.org/2000/svg">
+    <rect x="40" y="20" width="160" height="70" rx="8" fill="#0b3d5c"/>
+    <text x="120" y="50" text-anchor="middle" fill="#fff" font-size="15" font-family="Segoe UI">Read a slot</text>
+    <text x="120" y="72" text-anchor="middle" fill="#aed6f1" font-size="12" font-family="Segoe UI">header + data</text>
+    <polygon points="210,55 250,55 250,45 280,70 250,95 250,85 210,85" fill="#888"/>
+    <rect x="290" y="20" width="170" height="70" rx="8" fill="#8e44ad"/>
+    <text x="375" y="50" text-anchor="middle" fill="#fff" font-size="15" font-family="Segoe UI">Magic = 5AA5 ?</text>
+    <text x="375" y="72" text-anchor="middle" fill="#e8daef" font-size="12" font-family="Segoe UI">no → skip slot</text>
+    <polygon points="470,55 510,55 510,45 540,70 510,95 510,85 470,85" fill="#888"/>
+    <rect x="550" y="20" width="190" height="70" rx="8" fill="#1abc9c"/>
+    <text x="645" y="50" text-anchor="middle" fill="#fff" font-size="15" font-family="Segoe UI">Checksum OK?</text>
+    <text x="645" y="72" text-anchor="middle" fill="#e8ffe8" font-size="12" font-family="Segoe UI">no → skip (broken)</text>
+    <polygon points="410,100 410,130 400,130 430,165 460,130 450,130 450,100" fill="#888"/>
+    <rect x="250" y="175" width="380" height="90" rx="10" fill="#27ae60"/>
+    <text x="440" y="215" text-anchor="middle" fill="#fff" font-size="18" font-weight="bold" font-family="Segoe UI">Keep slot with highest sequence</text>
+    <text x="440" y="242" text-anchor="middle" fill="#e8ffe8" font-size="14" font-family="Segoe UI">that slot is the active EEPROM copy</text>
+    <text x="40" y="290" fill="#c0392b" font-size="13" font-family="Segoe UI">NOW: only magic + sequence. Safer: magic AND checksum.</text>
+  </svg>
+</div>
+
+<!-- 10 -->
+<div class="slide">
+  <p class="num">10 / 12</p>
+  <h2>Side-by-side summary</h2>
+  <table>
+    <tr><th>Item</th><th>wear_leveling.c (now)</th><th>wear_leveling_safer.c</th></tr>
+    <tr><td>Picture of a page</td><td>1 big record</td><td>3 small slots</td></tr>
+    <tr><td>Erase</td><td>Every save</td><td>Every 3 saves</td></tr>
+    <tr><td>Power-cut</td><td>Next page may be empty</td><td>Old slot still good</td></tr>
+    <tr><td>Header</td><td>Before counter</td><td>Last (commit)</td></tr>
+    <tr><td>Checksum</td><td>Not used</td><td>Verified</td></tr>
+    <tr><td>In V09 build</td><td><b>Yes</b></td><td><b>No — not linked yet</b></td></tr>
+  </table>
+  <p style="margin-top:16px">Host CMIS / I2C does not change. Only how flash copies are stored.</p>
+</div>
+
+<!-- 11 -->
+<div class="slide">
+  <p class="num">11 / 12</p>
+  <h2>What will not change</h2>
+  <svg class="pic" viewBox="0 0 880 200" width="880" height="200" xmlns="http://www.w3.org/2000/svg">
+    <rect x="20" y="20" width="200" height="150" rx="10" fill="#0b3d5c"/>
+    <text x="120" y="70" text-anchor="middle" fill="#fff" font-size="16" font-family="Segoe UI">Switch / host</text>
+    <text x="120" y="100" text-anchor="middle" fill="#aed6f1" font-size="13" font-family="Segoe UI">I2C 0xA0 / 0xA1</text>
+    <text x="120" y="128" text-anchor="middle" fill="#fff" font-size="13" font-family="Segoe UI">same CMIS table</text>
+    <polygon points="230,95 280,95 280,85 320,105 280,125 280,115 230,115" fill="#888"/>
+    <rect x="340" y="20" width="200" height="150" rx="10" fill="#5dade2"/>
+    <text x="440" y="70" text-anchor="middle" fill="#fff" font-size="16" font-family="Segoe UI">EFM8BB50</text>
+    <text x="440" y="100" text-anchor="middle" fill="#eef" font-size="13" font-family="Segoe UI">same chip</text>
+    <text x="440" y="128" text-anchor="middle" fill="#fff" font-size="13" font-family="Segoe UI">same 3 pages</text>
+    <polygon points="550,95 600,95 600,85 640,105 600,125 600,115 550,115" fill="#888"/>
+    <rect x="660" y="20" width="200" height="150" rx="10" fill="#27ae60"/>
+    <text x="760" y="70" text-anchor="middle" fill="#fff" font-size="16" font-family="Segoe UI">Safer code</text>
+    <text x="760" y="100" text-anchor="middle" fill="#e8ffe8" font-size="13" font-family="Segoe UI">only inside MCU</text>
+    <text x="760" y="128" text-anchor="middle" fill="#fff" font-size="13" font-family="Segoe UI">host cannot see it</text>
+  </svg>
+  <ul class="tight">
+    <li>Same save reasons: power-cycle count, or CMIS update (SN / password + STOP)</li>
+    <li>No extra flash, no change to the cable EEPROM map the customer reads</li>
+  </ul>
+</div>
+
+<!-- 12 -->
+<div class="slide">
+  <p class="num">12 / 12</p>
+  <h2>Status and next steps</h2>
+  <p><code>wear_leveling_safer.c</code> is a proposal. V09 still compiles <code>wear_leveling.c</code>.</p>
+  <ol>
+    <li>Add safer files to the Keil / Simplicity project</li>
+    <li>Call <code>wl_safer_init</code>, <code>wl_safer_write_data</code>, <code>wl_safer_read_data</code></li>
+    <li>Load CMIS from <code>wl_safer_find_active_addr()</code> (slot start, not only page)</li>
+    <li>Lab test: power-cycle, SN write, pull power during save, confirm old data still boots</li>
+  </ol>
+  <p class="footer">Recommendation: keep current code in production until the safer path is tested on hardware.</p>
+</div>
+
+</body>
+</html>

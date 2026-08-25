@@ -1,0 +1,240 @@
+================================================================================
+OSFP DAC V09  -  EEPROM / CMIS BYTE MAP
+Open with Notepad. I2C address 0xA0. Offset = byte number (0 to 255).
+Factory values = tables in cmis.c  (_lp0_eeprom_init_data and _p0_eeprom_init_data)
+After factory programming, SN/PN may change. Bytes 253-254 change every boot.
+================================================================================
+
+HOW TO READ THIS FILE
+  Dec   = byte offset the host sends after START 0xA0
+  Hex   = same offset in hex
+  Value = factory default from firmware (this is what a new module has)
+  Meaning = what CMIS / this product uses that byte for
+
+  00 means the byte is 0x00 (empty / not used on this DAC).
+
+
+================================================================================
+LOWER PAGE   bytes 0 - 127     (status + app descriptors + password)
+================================================================================
+
+Dec  Hex   Value   Meaning
+---  ----  ------  ------------------------------------------------------------
+  0  0x00  0x19    Identifier. 0x19 = OSFP800  (QSFP-DD would be 0x18)
+  1  0x01  0x50    CMIS revision. 0x50 = CMIS 5.0
+  2  0x02  0x84    Management. bit7=1 flat memory (only page 0). I2C related.
+  3  0x03  0x07    Module status. Module ready; IntL not asserted
+  4  0x04  0x00    Flag summary bank 0
+  5  0x05  0x00    Flag summary bank 1
+  6  0x06  0x00    Flag summary bank 2
+  7  0x07  0x00    Flag summary bank 3
+  8  0x08  0x00    Module flags (CDB / firmware error / state changed)
+  9  0x09  0x00    Vcc and Temp alarm/warning flags (normally 0)
+ 10  0x0A  0x00    AUX2 / AUX1 alarms
+ 11  0x0B  0x00    Custom mon / AUX3 alarms
+ 12  0x0C  0x00    Reserved
+ 13  0x0D  0x00    Reserved
+ 14  0x0E  0x00    Temperature MSB  (not filled; ADC monitor is off)
+ 15  0x0F  0x00    Temperature LSB
+ 16  0x10  0x00    Voltage MSB     (not filled; ADC monitor is off)
+ 17  0x11  0x00    Voltage LSB
+ 18  0x12  0x00    AUX1 MSB
+ 19  0x13  0x00    AUX1 LSB
+ 20  0x14  0x00    AUX2 MSB
+ 21  0x15  0x00    AUX2 LSB
+ 22  0x16  0x00    AUX3 MSB
+ 23  0x17  0x00    AUX3 LSB
+ 24  0x18  0x00    Custom monitor MSB
+ 25  0x19  0x00    Custom monitor LSB
+ 26  0x1A  0x00    Module control (LowPwr / software reset bits)
+ 27  0x1B  0x00    Reserved
+ 28  0x1C  0x00    Reserved
+ 29  0x1D  0x00    Reserved
+ 30  0x1E  0x00    Reserved
+ 31  0x1F  0x00    Mask: CDB / firmware / state-change
+ 32  0x20  0x00    Mask: Vcc and Temp alarms
+ 33  0x21  0x00    Mask: AUX2 / AUX1
+ 34  0x22  0x00    Mask: custom / AUX3
+ 35  0x23  0x00    Reserved
+ 36  0x24  0x00    Reserved
+ 37  0x25  0x00    CDB status 1  (CDB firmware-update not implemented)
+ 38  0x26  0x00    CDB status 2
+ 39  0x27  0x01    Active firmware major  = 1     (outside version 1.0)
+ 40  0x28  0x00    Active firmware minor  = 0
+ 41  0x29  0x00    Module fault cause (0 = no fault)
+ 42-84             0x00    Reserved (not used on this DAC)
+
+ 85  0x55  0x03    Media type. 0x03 = passive copper cable
+ 86  0x56  0x49    App1 Host interface ID. 0x49 = 800G CR8
+ 87  0x57  0x01    App1 Media interface ID. 0x01 = copper cable
+                   (V09 changed this from 0x03 to 0x01)
+ 88  0x58  0x88    App1 lane counts. 0x88 = 8 host lanes + 8 media lanes
+ 89  0x59  0x01    App1 host lane assignment options
+ 90  0x5A  0xFF    App2 host interface. 0xFF = end of application list
+ 91-117            0x00    App2..App8 unused (list already ended at 90)
+
+118  0x76  0x00    Password CHANGE area (not implemented; writes ignored)
+119  0x77  0x00
+120  0x78  0x00
+121  0x79  0x00
+122  0x7A  0x00    Password ENTRY byte 0  (host writes here to unlock)
+123  0x7B  0x00    Password ENTRY byte 1  (not stored as the real password;
+124  0x7C  0x00    Password ENTRY byte 2   real passwords live in code, not
+125  0x7D  0x00    Password ENTRY byte 3   in these EEPROM defaults)
+126  0x7E  0x00    Bank select (ignored on this DAC)
+127  0x7F  0x00    Page select. 0 = upper page 00h. Other values -> zeros
+
+
+================================================================================
+UPPER PAGE   bytes 128 - 255     (identity: vendor, PN, SN, cable)
+================================================================================
+
+Dec  Hex   Value   ASCII / meaning
+---  ----  ------  ------------------------------------------------------------
+128  0x80  0x19    Identifier again. 0x19 = OSFP800
+
+129  0x81  0x41    'A'     Vendor name 16 bytes: "ALL BEST        "
+130  0x82  0x4C    'L'
+131  0x83  0x4C    'L'
+132  0x84  0x20    ' '
+133  0x85  0x42    'B'
+134  0x86  0x45    'E'
+135  0x87  0x53    'S'
+136  0x88  0x54    'T'
+137  0x89  0x20    ' '
+138  0x8A  0x20    ' '
+139  0x8B  0x20    ' '
+140  0x8C  0x20    ' '
+141  0x8D  0x20    ' '
+142  0x8E  0x20    ' '
+143  0x8F  0x20    ' '
+144  0x90  0x20    ' '
+
+145  0x91  0x00    Vendor OUI byte 0
+146  0x92  0x00    Vendor OUI byte 1
+147  0x93  0x00    Vendor OUI byte 2
+
+148  0x94  0x49    'I'     Part number 16 bytes: "ITT111143001    "
+149  0x95  0x54    'T'
+150  0x96  0x54    'T'
+151  0x97  0x31    '1'
+152  0x98  0x31    '1'
+153  0x99  0x31    '1'
+154  0x9A  0x31    '1'
+155  0x9B  0x34    '4'
+156  0x9C  0x33    '3'
+157  0x9D  0x30    '0'
+158  0x9E  0x30    '0'
+159  0x9F  0x31    '1'
+160  0xA0  0x20    ' '
+161  0xA1  0x20    ' '
+162  0xA2  0x20    ' '
+163  0xA3  0x20    ' '
+
+164  0xA4  0x31    '1'     Vendor revision 2 bytes: "10"
+165  0xA5  0x30    '0'
+
+166  0xA6  0x32    '2'     Serial number 16 bytes: "26JAN0001       "
+167  0xA7  0x36    '6'
+168  0xA8  0x4A    'J'
+169  0xA9  0x41    'A'
+170  0xAA  0x4E    'N'
+171  0xAB  0x30    '0'
+172  0xAC  0x30    '0'
+173  0xAD  0x30    '0'
+174  0xAE  0x31    '1'
+175  0xAF  0x20    ' '
+176  0xB0  0x20    ' '
+177  0xB1  0x20    ' '
+178  0xB2  0x20    ' '
+179  0xB3  0x20    ' '
+180  0xB4  0x20    ' '
+181  0xB5  0x20    ' '
+
+182  0xB6  0x32    '2'     Date code 8 bytes: "260101  "  (YYMMDD)
+183  0xB7  0x36    '6'
+184  0xB8  0x30    '0'
+185  0xB9  0x31    '1'
+186  0xBA  0x30    '0'
+187  0xBB  0x31    '1'
+188  0xBC  0x20    ' '
+189  0xBD  0x20    ' '
+
+190-199        0x00    CLEI code (unused)
+
+200  0xC8  0x00    Power class
+201  0xC9  0x01    Max power. 0x01 = 1 * 0.25 W = 0.25 W  (passive DAC)
+202  0xCA  0x41    Cable length. 0x41 = 1 meter
+                   (high nibble = integer meters, low nibble = fraction)
+203  0xCB  0x23    Media connector type. 0x23 = no separable connector
+204  0xCC  0x00    Copper attenuation  5 GHz
+205  0xCD  0x00    Copper attenuation  7 GHz
+206  0xCE  0x00    Copper attenuation 12.9 GHz
+207  0xCF  0x00    Copper attenuation 25.8 GHz
+208  0xD0  0x00    Reserved
+209  0xD1  0x00    Reserved
+210  0xD2  0x00    Media lane unsupported
+211  0xD3  0x03    Cable assembly / far-end configuration
+212  0xD4  0x0A    Media interface. 0x0A = copper cable unequalized
+213-221        0x00    Reserved (checksum range ends at 221)
+
+222  0xDE  0x8C    Checksum of bytes 128-221.
+                   Firmware computes this. Host write to 222 is ignored.
+
+223  0xDF  0x00    Vendor specific start
+224-244        0x00    Vendor specific
+245-246        0x00    Module log (abnormal events), unused
+247  0xF7  0x00    LPWn status
+248  0xF8  0x00    IntL control
+249  0xF9  0x00    Software insertion counter high  (vendor area)
+250  0xFA  0x00    Software insertion counter low
+251  0xFB  0x00    (comments in code are messy here)
+252  0xFC  0x00
+253  0xFD  0x00    HW insertion / power-cycle counter HIGH
+254  0xFE  0x00    HW insertion / power-cycle counter LOW
+                   At every boot firmware OVERWRITES 253-254 with the
+                   real count from flash. Factory 0, then 1, 2, 3...
+255  0xFF  0x00    Power consumption (vendor)
+
+
+================================================================================
+WHAT THE HOST USUALLY CARES ABOUT  (quick list)
+================================================================================
+
+  Offset     Default     Meaning
+  0          0x19        This is OSFP800
+  1          0x50        CMIS 5.0
+  85         0x03        Passive copper
+  86         0x49        800G CR8
+  87         0x01        Copper cable (V09)
+  88         0x88        8 + 8 lanes
+  129-144    ALL BEST    Vendor
+  148-163    ITT111143001   Part number
+  164-165    10          Revision
+  166-181    26JAN0001   Serial (factory; production may rewrite)
+  182-189    260101      Date
+  202        0x41        1 m length
+  222        0x8C        Checksum
+  253-254    (runtime)   How many times plugged / reset
+
+
+================================================================================
+WRITE RULES  (so the map is not a mystery when a GUI fails)
+================================================================================
+
+  Default after reset: READ ONLY.
+
+  Bytes 122-125: host writes password here. Not stored as SN.
+  Byte 127: page select, can be written without password.
+  Byte 222: host checksum write is thrown away; MCU calculates 0x8C itself.
+
+  After module password: may write vendor fields 129-189 (name, PN, SN, date).
+  After supervisor password: may write the whole 256-byte map
+  (including 253-254 to set the insertion count).
+
+  Bank 126 is ignored. Page select != 0 shows upper 128 bytes as 0x00.
+
+
+================================================================================
+Source: inc/cmis.h  and  src/cmis.c   OSFP_DAC V09
+================================================================================

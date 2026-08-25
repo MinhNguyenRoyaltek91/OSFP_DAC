@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>OSFP DAC firmware — slides</title>
+  <style>
+    body { font-family: Segoe UI, Arial, sans-serif; margin: 0; background: #f4f4f4; color: #1a1a1a; }
+    .slide { background: #fff; width: 960px; min-height: 540px; margin: 24px auto; padding: 40px 48px; box-sizing: border-box; page-break-after: always; border: 1px solid #ddd; }
+    h1 { font-size: 28px; margin: 0 0 16px; }
+    h2 { font-size: 22px; margin: 0 0 12px; color: #0b3d5c; }
+    p, li { font-size: 18px; line-height: 1.4; }
+    pre { background: #f0f3f6; padding: 12px 16px; font-size: 15px; overflow: auto; }
+    table { border-collapse: collapse; width: 100%; font-size: 16px; }
+    th, td { border: 1px solid #ccc; padding: 8px 10px; text-align: left; }
+    th { background: #0b3d5c; color: #fff; }
+    .num { color: #888; font-size: 13px; }
+    @media print { body { background: #fff; } .slide { border: none; margin: 0; } }
+  </style>
+</head>
+<body>
+
+<div class="slide"><p class="num">1</p>
+<h1>OSFP DAC firmware</h1>
+<p>EFM8BB50 · internal V09 · CMIS EEPROM in the cable plug</p>
+<p>Management MCU only — not the 800G data path</p>
+</div>
+
+<div class="slide"><p class="num">2</p>
+<h2>OSFP = plug type</h2>
+<ul>
+  <li>Octal Small Form Factor Pluggable — 8 lanes, 400G/800G</li>
+  <li>Not a chip, not 8 GB of flash</li>
+</ul>
+<pre>Switch cage  &lt;== OSFP plug == copper == plug ==&gt;  Switch
+                   MCU lives in the plug</pre>
+</div>
+
+<div class="slide"><p class="num">3</p>
+<h2>DAC = Direct Attach Copper</h2>
+<ul>
+  <li>Short copper cable (about 0.5–3 m)</li>
+  <li>No fiber, no laser</li>
+  <li>800G on the wire; MCU only answers “who am I?”</li>
+</ul>
+</div>
+
+<div class="slide"><p class="num">4</p>
+<h2>Two MCUs, one I2C bus</h2>
+<pre>Master: switch / test board
+   SCL / SDA
+Slave: this EFM8  address 0xA0 (write) / 0xA1 (read)</pre>
+</div>
+
+<div class="slide"><p class="num">5</p>
+<h2>Where the program lives</h2>
+<pre>0x0000  FIRMWARE  (.hex)           C2 debugger
+0x1000  Page A    EEPROM data
+0x1800  Page B    wear-leveling
+0x2000  Page C</pre>
+<p>I2C updates SN. It does not replace firmware. No update over the air.</p>
+</div>
+
+<div class="slide"><p class="num">6</p>
+<h2>CMIS 256-byte table</h2>
+<ul>
+  <li>CMIS = Common Management Interface Specification</li>
+  <li>RAM buffer = what the host reads</li>
+  <li>Flash A/B/C = copy after password + STOP</li>
+</ul>
+</div>
+
+<div class="slide"><p class="num">7</p>
+<h2>I2C is in the interrupt, not main()</h2>
+<pre>WRITE: START 0xA0  offset  data…  STOP
+READ:  START 0xA0  offset  START 0xA1  data…  STOP</pre>
+<p>File: Interrupts.c → SMBUS0_ISR</p>
+</div>
+
+<div class="slide"><p class="num">8</p>
+<h2>Flash page = 2048 bytes</h2>
+<ul>
+  <li>Erase always 2048 (cannot erase 300 bytes)</li>
+  <li>V09: 3 pages, one save = erase next page, write ~280 bytes</li>
+  <li>Old page kept until new page is done</li>
+</ul>
+</div>
+
+<div class="slide"><p class="num">9</p>
+<h2>Original tracking (3 headers only)</h2>
+<table>
+  <tr><th>Page</th><th>SN address</th><th>Header (magic + sequence)</th></tr>
+  <tr><td>A</td><td>0x1000</td><td>0x1118</td></tr>
+  <tr><td>B</td><td>0x1800</td><td>0x1918</td></tr>
+  <tr><td>C</td><td>0x2000</td><td>0x2118</td></tr>
+</table>
+<p>Boot: magic 0x5AA5 and <b>largest sequence</b> = live page.</p>
+</div>
+
+<div class="slide"><p class="num">10</p>
+<h2>Idea: more slots on the same page</h2>
+<ul>
+  <li>Still 3 pages A/B/C</li>
+  <li>Append records while rest is 0xFF — no erase</li>
+  <li>When full, write the other page first, then erase later</li>
+  <li>Up to 7 packed slots (~272 B) per 2048 B → ~7× fewer erases</li>
+</ul>
+</div>
+
+<div class="slide"><p class="num">11</p>
+<h2>Sequence vs slot index</h2>
+<table>
+  <tr><th>Word</th><th>Meaning</th></tr>
+  <tr><td>Slot 0, 1, 2…</td><td>Hole on <em>this</em> page</td></tr>
+  <tr><td>Sequence 1, 2, 3, 4…</td><td>Save number (newest = largest)</td></tr>
+  <tr><td>Counter</td><td>How many times the module booted</td></tr>
+</table>
+<p>Write payload first; checksum + magic <b>last</b> so a power cut cannot look valid.</p>
+</div>
+
+<p style="text-align:center;color:#888;">Print to PDF (Ctrl+P) or screenshot each box into PowerPoint.</p>
+</body>
+</html>

@@ -1,0 +1,60 @@
+Date: 24 August 2026
+Name: Minh Nguyen
+Project: OSFP DAC (EFM8BB50 firmware)
+Topic: Set up Simplicity Studio so the project can be opened and built
+
+--------------------------------------------------------------------
+PROBLEM
+--------------------------------------------------------------------
+Simplicity Studio could not create or import OSFP_DAC.
+The File menu had no Import.
+Studio showed: "Your install does not have project support."
+
+Reason: no Silicon Labs login, and 8051 SDK + Keil 8051 were not installed.
+The PC only had the empty IDE.
+
+--------------------------------------------------------------------
+WHAT I DID
+--------------------------------------------------------------------
+1. Created a Silicon Labs Community account
+   (company email verification failed; used a Gmail account instead).
+2. Logged in to Simplicity Studio.
+3. Opened Installation Manager for device EFM8BB50F16G-A-QFN12.
+4. Chose Auto install (recommended packages for this chip).
+5. Started install of 8051 SDK and Keil 8051 toolchain.
+
+Note: later the full Simplicity Studio 5 installer may fail with:
+"Unable to remove old files. Please delete
+c:\SiliconLabs\SimplicityStudio\v5 and try again."
+If that happens, close Studio, delete that folder, then install again.
+
+--------------------------------------------------------------------
+RESULT
+--------------------------------------------------------------------
+Login works. Package install was started.
+Next step: finish SDK/Keil install, restart Studio,
+then File -> Import the existing OSFP_DAC project and confirm build.
+
+--------------------------------------------------------------------
+NEXT
+--------------------------------------------------------------------
+- Finish 8051 SDK + Keil install
+- Import OSFP_DAC
+- Build and check .hex
+- Connect USB Debug Adapter and test if needed
+
+--------------------------------------------------------------------
+SHORT VERSION
+--------------------------------------------------------------------
+Today I set up Simplicity Studio for the OSFP DAC firmware.
+The IDE could not import the project because the 8051 SDK and
+Keil compiler were missing. I created a Silicon Labs account,
+logged in, and used Installation Manager (Auto) to install the
+recommended packages for EFM8BB50. Next I will import the project
+and build it.
+
+--------------------------------------------------------------------
+RELATED SLIDES (wear leveling improvement)
+--------------------------------------------------------------------
+Open in Chrome:
+C:\Users\pdengineer98\OneDrive\桌面\ALLBEST\To_Ming\OSFP_DAC_V09\OSFP_DAC\ppt\wear_leveling_safer_slides.html

@@ -1,0 +1,124 @@
+2026.07.02	version: 09 (outside v: version 1.0)
+1. Claude AI co-design involved
+	- use ponytail plugin to reduce code size and code review
+	- OSFP GUI read/write pass
+2. Changed Byte 87 value from 0x03 to 0x01
+
+Program Size: data=65.1 xdata=256 const=286 code=3253
+LX51 RUN COMPLETE.  0 WARNING(S),  0 ERROR(S)
+
+
+
+
+
+2026.06.05	version: 08
+1. changed hw reset counter (power cycling counter) location (from 251 to 253 with 2 bytes length)
+2. changed supervisor passwored access scope (involve power-cycling/hw reset value)
+3. add "void power_cycle_set_count(uint16_t u16count)" function to set "power_cycle_count"
+ 
+
+
+
+
+2026.05.25	version: 07
+1. add Supervisor password (back_door_pwd) for update all pages data
+2. add write all pages data feature if Supervisor password correct
+3. add erase all flash pages pwd (back door)
+4. changed power up "cmis_load_page()" behavior
+	- before: load data range from upper page is limited
+	- now: no limitation (如果上次斷電前有使用 supervisor pwd，會直接顯示寫入的部分，即使是 reserved area)
+5. fixed low speed signal pin issue
+	- Prsn_L
+	- Rst_H
+6. fixed reset issue
+Program Size: data=70.0 xdata=256 const=286 code=3480
+LX51 RUN COMPLETE.  0 WARNING(S),  0 ERROR(S)
+	 
+
+
+
+2026.05.07	version: 06
+1. fixed current read issue
+2. put "_fw_ver" as watermark to avoid software piracy in cmis.c file
+3. fixed low page byte 03 bit 7 definition in cmis.c (date: 05/15)
+
+
+
+2026.04.15	version: 05
+1. fixed power cycle display issue
+2. ehanced error handling
+Program Size: data=67.1 xdata=256 const=266 code=3328
+LX51 RUN COMPLETE.  0 WARNING(S),  0 ERROR(S)
+
+
+2026.03.18	version: 04
+1. remain IPN (still v04)
+2. fixed power cycle display issue
+
+Program Size: data=67.1 xdata=256 const=266 code=3239
+LX51 RUN COMPLETE.  0 WARNING(S),  0 ERROR(S)
+
+
+2026.01.23	version: 04
+1. if upper page > 0 => clear values at offset 128~255
+
+Program Size: data=67.1 xdata=256 const=266 code=3221
+LX51 RUN COMPLETE.  0 WARNING(S),  0 ERROR(S)
+
+
+
+2025.12.05	version: 03
+1. turn on external interrupt (M_RSTn pin)
+2. add external ISR process 
+	=>(use #define "M_RSTn_PIN_ENABLE" to enable/disable function)
+3. changed "module_pwd" from code to data
+4. changed lower/upper page default data
+Program Size: data=67.0 xdata=256 const=266 code=3178
+LX51 RUN COMPLETE.  0 WARNING(S),  0 ERROR(S)
+
+
+
+2025.12.03	version: 02 -> outside version: 1.0 (cmis "VendorRev" field value = 10)
+1. dead code elimination
+2. optimize flash programing efficency
+3. follow review suggestions to fix code style/issue
+4. change PN, REV, Date Code, SN default value (involve checksum)
+5. repaire flash_page_data_valid_check() issue
+6. deliver it!!
+
+
+
+2025.12.02	version: 01
+1. fixed SMBus issue => because Crossbar does not enable
+2. power cycling counter issue => due to boundary check
+3. build without any error and warning
+Program Size: data=68.0 xdata=256 const=266 code=3195
+LX51 RUN COMPLETE.  0 WARNING(S),  0 ERROR(S)
+
+
+
+2025.11.28	version: 00
+1. migrate from LB1 V02
+2. hw setting done
+3. build without any error and warning
+Program Size: data=70.0 xdata=256 const=266 code=3089
+LX51 RUN COMPLETE.  0 WARNING(S),  0 ERROR(S)
+
+
+======================== LB1 V02 ==========================
+2025.11.13	version: 02
+1. WDT enabled (3.2 sec interval)
+	=> OK
+2. changed default cmis pages byte value
+	=> Partial OK
+3. ADC feature enable
+	=> add define to choose voltage threshold (voltage_monitor.h)
+	=> only Vdd was monitored
+	=> tunning sar clock
+	=> OK
+4. dead code elimnation
+	=> OK
+5. power cycle header adds reserved field
+	=> OK
+6. SMBus ISR adds slave address check
+	=> OK
