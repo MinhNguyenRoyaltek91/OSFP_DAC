@@ -1,3 +1,32 @@
+======================== TWO VERSIONS (keep both) ========================
+GitHub origin: https://github.com/MinhNguyenRoyaltek91/OSFP_DAC.git
+GitLab: add remote later, then push BOTH branches/tags. Do not overwrite v09.
+
+VERSION A  v09-legacy  (tag v09 / branch main, commit 9be7fef)
+- Firmware V09, wear_leveling.c linked (3 CMIS pages A/B/C at 0x1000/0x1800/0x2000)
+- Insertion counter stored in the CMIS slot (+288), rewritten every plug
+- Factory EEPROM tables inside src/cmis.c
+- Use this if you need the last shipping / GUI-proven build
+
+VERSION B  v10-safer  (branch version/v10-safer)
+- wear_leveling_safer.c linked; do NOT also link wear_leveling.c
+- 2 CMIS pages (0x1000, 0x1800) — SN/vendor, rare writes
+- 3 counter pages (0x2000, 0x2800, 0x3000) — uint32 append, 128 writes per erase
+- Count 0xFFFFFFFF = empty; 0xFFFF is a valid count; before/after +1 check
+- Factory tables in src/cmis_factory_data.c
+- Code must stay below 0x1000; leave 0x3800 unused (lock byte 0x3FFF)
+- Board that ran V09: 0x2000 was CMIS C; first boot may see leftover CMIS there
+
+Build: Simplicity Studio excludes wear_leveling.c on v10 (.cproject).
+Erase-all password must wipe CMIS A/B and counter A/B/C.
+
+2026.08.28	version: 10 (2 CMIS + 3 counter, not pushed until GitLab remote is set)
+1. Split insertion counter off CMIS wear-leveling (counter writes every plug)
+2. CMIS A/B ping-pong only when host updates EEPROM
+3. Factory default map moved to cmis_factory_data.c (same bytes as V09)
+4. Keep V09 as tag v09 / main — do not force-push main
+
+
 2026.07.02	version: 09 (outside v: version 1.0)
 1. Claude AI co-design involved
 	- use ponytail plugin to reduce code size and code review

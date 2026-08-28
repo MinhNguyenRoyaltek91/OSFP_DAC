@@ -18,7 +18,7 @@
 #include "power_cycle_counter.h"
 #include "cmis.h"
 #include "voltage_monitor.h"
-#include "wear_leveling.h"
+#include "wear_leveling_safer.h"
 
 // $[Generated Includes]
 // [Generated Includes]$

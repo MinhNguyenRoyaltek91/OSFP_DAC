@@ -4,13 +4,12 @@
 #include <SI_EFM8BB50_Register_Enums.h>
 
 // Wear leveling configuration
-#define WL_NUM_PAGES        3
+#define WL_NUM_PAGES        2
 
-// Page addresses
-#define WL_PAGE_A           0x1000  // Page 2
-#define WL_PAGE_B           0x1800  // Page 3
-#define WL_PAGE_C           0x2000  // Page 4
-#define FLASH_UPPER_LIMIT    0x2800
+/* CMIS (SN/vendor): 2 pages — host rarely writes. */
+#define WL_PAGE_A           0x1000
+#define WL_PAGE_B           0x1800
+#define FLASH_UPPER_LIMIT    0x3800
 #define FLASH_LOWER_LIMIT    WL_PAGE_A-1
 
 // Data structure

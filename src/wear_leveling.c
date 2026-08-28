@@ -12,14 +12,13 @@ static uint16_t current_sequence = 0;
 static uint16_t wl_get_next_page(uint16_t current_page) {
     switch (current_page) {
         case WL_PAGE_A: return WL_PAGE_B;
-        case WL_PAGE_B: return WL_PAGE_C;
-        case WL_PAGE_C: return WL_PAGE_A;
+        case WL_PAGE_B: return WL_PAGE_A;
         default: return WL_PAGE_A;
     }
 }
 
 uint16_t wl_find_active_page(void) {
-    uint16_t pages[WL_NUM_PAGES] = {WL_PAGE_A, WL_PAGE_B, WL_PAGE_C};
+    uint16_t pages[WL_NUM_PAGES] = {WL_PAGE_A, WL_PAGE_B};
     uint16_t max_sequence = 0;
     uint16_t active_page = WL_PAGE_A;
     uint8_t i;
