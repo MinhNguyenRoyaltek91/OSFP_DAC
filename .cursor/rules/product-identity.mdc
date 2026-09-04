@@ -1,0 +1,10 @@
+---
+description: Product identity for this firmware project
+alwaysApply: true
+---
+
+# Product identity
+
+This workspace (`OSFP_DAC`) is firmware for **1.6T OSFP DAC, OSFP Cable**.
+
+Use that product name in repo descriptions, README, GitLab, commits, and CMIS identity notes. Do not describe this project as 800G unless the user explicitly changes the product target.

@@ -1,0 +1,26 @@
+# Keil / Simplicity Studio build output
+Keil 8051 v9.60.0 - Debug/
+Keil 8051 v9.60.0 - Release/
+*.OBJ
+*.omf
+*.hex
+*.lst
+*.m51
+*.lnp
+*.__i
+*.__ia
+
+# Local agent hooks (machine-specific paths)
+.agents/
+
+# Python
+__pycache__/
+*.pyc
+
+# Cursor / local tooling
+.codegraph/
+
+# OS
+Thumbs.db
+Desktop.ini
+.DS_Store
