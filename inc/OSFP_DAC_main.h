@@ -12,14 +12,8 @@
 //-----------------------------------------------------------------------------
 // Pin Definitions
 //-----------------------------------------------------------------------------
-// Note: OSFP Flat Memory Module has no ModSel pin; I2C slave is always active.
-//#define FEATURE_I2C_GPIO_ENABLE
-
-#ifdef FEATURE_I2C_GPIO_ENABLE
-#define I2C_EN_PORT  SFR_P0            // TBD: actual port
-#define I2C_EN_BIT   7                 // TBD: actual pin
-SI_SBIT (I2C_EN_PIN, I2C_EN_PORT, I2C_EN_BIT);
-#endif
+// 1.6T OSFP DAC / OSFP Cable has no ModSelL pin: one host master talks to
+// this one SMBus slave, so the I2C interface is always enabled at SLAVE_ADDR.
 
 //-----------------------------------------------------------------------------
 // Global Constants

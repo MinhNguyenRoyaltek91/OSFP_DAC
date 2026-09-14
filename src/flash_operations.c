@@ -41,6 +41,13 @@ void flash_write_block(uint16_t addr, uint8_t *uxdata, uint8_t len) {
     }
 }
 
+void flash_write_code_block(uint16_t addr, uint8_t code *uxdata, uint8_t len) {
+    uint8_t i;
+    for (i = 0; i < len; i++) {
+        flash_write_byte(addr + i, uxdata[i]);
+    }
+}
+
 void flash_read_block(uint16_t addr, uint8_t *uxdata, uint8_t len) {
     uint8_t i;
     for (i = 0; i < len; i++) {

@@ -42,7 +42,7 @@
     <property object="P0.4" propertyId="ports.settings.skip" value="Skipped"/>
     <property object="P0.6" propertyId="ports.settings.inputmode" value="Digital"/>
     <property object="P0.6" propertyId="ports.settings.iomode" value="Digital OpenDrain I/O"/>
-    <property object="P0.6" propertyId="ports.settings.label" value="ModSelL"/>
+    <property object="P0.6" propertyId="ports.settings.skip" value="Skipped"/>
     <property object="P0.7" propertyId="ports.settings.label" value="VCC_MON"/>
     <property object="P0.7" propertyId="ports.settings.skip" value="Skipped"/>
     <property object="PBCFG_0" propertyId="pbcfg.settings.enablecrossbar" value="Enabled"/>

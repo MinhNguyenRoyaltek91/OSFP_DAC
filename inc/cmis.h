@@ -536,6 +536,11 @@ SI_SBIT(M_LPWN_PIN, SFR_P0, 0);
 #define WL_HEADER_EMPTY         0xFFFF
 #define EMPTY_COUNT_THRESHOLD   4       // if > 4, means cmis page data may corrupt
 
+// Factory CODE tables (defined in src/cmis_eeprom_data.c)
+extern code uint8_t fw_ver[];
+extern code uint8_t _lp0_eeprom_init_data[CMIS_PAGE_SIZE];
+extern code uint8_t _p0_eeprom_init_data[CMIS_PAGE_SIZE];
+
 // Memory structure
 extern xdata uint8_t cmis_page_buffer[ALL_PAGES_SIZE];
 

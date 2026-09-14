@@ -14,8 +14,8 @@
 
 #include <SI_EFM8BB50_Register_Enums.h>
 
-// Dedicated wear-leveling page: page-aligned, does not overlap WL_PAGE_A/B/C
-// (0x1000-0x2800, see wear_leveling.h) or the code region (well under 0x1000).
+// Dedicated wear-leveling page: page-aligned, does not overlap WL_PAGE_A/B
+// (0x1800-0x27FF, see wear_leveling.h) or CODE (0x0000-0x17FF).
 // Device flash is 0x3800 bytes total (EFM8BB50F16G-A-QFN12), so 0x2800-0x2A00
 // leaves 0x2A00-0x37FF (5.5KB) free headroom above this page.
 #ifndef PCC_PAGE_ADDR

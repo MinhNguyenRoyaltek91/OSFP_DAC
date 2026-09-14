@@ -1,5 +1,15 @@
 # Version History
 
+## V13 — 2026-09-04
+- Gỡ hẳn cổng ModSelL: sản phẩm 1.6T OSFP DAC / OSFP Cable chỉ một host master tương ứng một SMBus slave, không có chân chọn module.
+- Xóa `FEATURE_I2C_GPIO_ENABLE`; SMBus luôn enable tại `0xA0`.
+- `P0.6` đổi từ nhãn ModSelL sang NC (analog + skip crossbar). INT1 trên P0.6 vẫn tắt (`EX1` disabled).
+- Test fixture không còn kéo ModSelL thấp để enable I2C (GPIO `0x07`).
+- Watermark `"ABCo.Ltd V13"`.
+- Chi tiết: [`Change_List/AI_V013_Changed_List.md`](Change_List/AI_V013_Changed_List.md).
+
+---
+
 ## V12 — 2026-08-28
 - 修正 `P0.0` (LPMode / LPWn) 為 OpenDrain Input (Latch High)，消除與 Host 推挽輸出對撞短路風險。
 - 實作 Byte 247 (LPWn Status) 動態狀態機，支援轉態鎖定 Flag (Bit 4) 與 Write-1-to-Clear (W1C)。

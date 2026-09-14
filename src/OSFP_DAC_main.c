@@ -75,22 +75,9 @@ main (void)
 
   while (1)
     {
-      // Main loop - SMBus operations handled in interrupt
+      // Main loop - SMBus operations handled in interrupt.
+      // No ModSelL gate: SMBus stays enabled for the single host/slave pair.
       cmis_lpwn_process ();
-
-#ifdef FEATURE_I2C_GPIO_ENABLE
-    // (Note: OSFP Flat Memory module has no ModSel pin; this block is inactive)
-    if (I2C_EN_PIN)
-    {
-      SMB0CF &= ~SMB0CF_ENSMB__BMASK;  // RM: SMB0CF bit7 ENSMB, SMBus module enable
-      EIE1 &= ~EIE1_ESMB0__BMASK;      // RM: EIE1 bit0 ESMB0, SMBus interrupt enable
-    }
-    else
-    {
-      SMB0CF |= SMB0CF_ENSMB__BMASK;
-      EIE1 |= EIE1_ESMB0__BMASK;
-    }
-#endif
 
 #ifdef VOLTAGE_TEMP_MONITOR_ENABLE
     voltage_monitor_check_alarms();  // Periodic voltage monitoring

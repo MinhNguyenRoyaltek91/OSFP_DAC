@@ -9,7 +9,7 @@
 // Boot-time power-cycle accounting now lives entirely in pcc.c
 // (independent 128-slot flash page, see pcc.h). This stops the every-boot
 // full-page erase+copy that used to piggyback the counter onto the
-// WL_PAGE_A/B/C CMIS-image rotation (see wear_leveling.c) -- that rotation
+// WL_PAGE_A/B, 3 slots each, CMIS-image rotation (see wear_leveling.c) -- that rotation
 // now only runs when a host CMIS write is actually persisted
 // (power_cycle_increment(FLASH_UPDATE_WRITE), called from OSFP_DAC_main.c).
 

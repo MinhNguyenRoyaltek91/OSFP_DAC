@@ -464,12 +464,12 @@ PORTS_0_enter_DefaultMode_from_RESET (void)
    - P0.3 pin is skipped by the crossbar
    - P0.4 pin is skipped by the crossbar
    - P0.5 pin is not skipped by the crossbar
-   - P0.6 pin is not skipped by the crossbar
+   - P0.6 pin is skipped by the crossbar
    - P0.7 pin is skipped by the crossbar
    ***********************************************************************/
   P0SKIP = P0SKIP_B0__SKIPPED | P0SKIP_B1__NOT_SKIPPED | P0SKIP_B2__NOT_SKIPPED
       | P0SKIP_B3__SKIPPED | P0SKIP_B4__SKIPPED | P0SKIP_B5__NOT_SKIPPED
-      | P0SKIP_B6__NOT_SKIPPED | P0SKIP_B7__SKIPPED;
+      | P0SKIP_B6__SKIPPED | P0SKIP_B7__SKIPPED;
   // [P0SKIP - Port 0 Skip]$
 
   // $[P0MASK - Port 0 Mask]

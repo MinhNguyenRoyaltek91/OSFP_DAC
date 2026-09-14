@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 """OSFP_DAC 最小回歸測試（透過 USB-to-I2C Bridge HID 介面）。
 
-涵蓋：OSFP 800G identity 驗證、page select 讀寫、power cycle count 讀取、
-supervisor pwd 強制設定計數、module pwd 寫入 vendor name、
-erase-all pwd 歸零計數並還原 CMIS RAM 鏡像為出廠預設。
-
-用法: python regression_efm8.py
+Identity bytes come from tools/cmis_factory.py (same source as the C tables).
 """
 import sys
 import time
+from pathlib import Path
 
 import hid
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+from cmis_factory import CONFIG, identity_checks
 
 VID, PID = 0x04D8, 0x003F
 DEV = 0xA0                     # DAC I2C slave address (OSFP_DAC_main.h SLAVE_ADDR)
@@ -18,7 +19,7 @@ OFS_PAGE_SELECT = 0x7F
 OFS_PWD_ENTRY = 122              # CMIS_OFFSET_LOWER_PSW_ENTRY_AREA_BYTE122
 OFS_COUNTER_HW = 253             # CMIS_OFFSET_PAGE_00H_INSERTION_COUNTER_HW
 OFS_VENDOR_NAME = 129            # CMIS_OFFSET_PAGE_00H_VENDOR_NAME (129-144)
-VENDOR_NAME_DEFAULT = b"ALL BEST"  # 前 8 bytes, 見 _p0_eeprom_init_data
+VENDOR_NAME_DEFAULT = CONFIG["vendor_name"].encode("ascii")[:8]
 
 SUPERVISOR_PWD = [0x50, 0x44, 0x45, 0x4E]
 MODULE_PWD = [0xAA, 0x55, 0xA5, 0x5A]
@@ -30,8 +31,10 @@ def open_dev():
         if d.get("interface_number") in (0, -1):
             h = hid.device()
             h.open_path(d["path"])
-            # 確保硬體腳位：bit0=LPWn(1), bit1=ModSelL(0=低電位致能), bit2=H_RSTn(1=非重置) => 0x05
-            xfer(h, [0xC0, 0x04, 0x05, 0xD0])
+            # Product has no ModSelL (one host / one slave). Fixture GPIO:
+            # bit0=LPWn(1=idle), bit1=unused, bit2=H_RSTn(1=not reset) => 0x07
+            # 0x07 also proves I2C is not gated by a leftover ModSelL-high line.
+            xfer(h, [0xC0, 0x04, 0x07, 0xD0])
             time.sleep(0.05)
             return h
     sys.exit(f"找不到 Bridge 裝置 VID={VID:04X} PID={PID:04X}")
@@ -90,21 +93,10 @@ def erase_all(h):
     time.sleep(0.3)  # 讓 main loop 處理 flash_erase_page + power_cycle_set_count(0)
 
 
-def verify_osfp800_identity(h):
-    """驗證模組載入的是 OSFP 800G 出廠預設。"""
+def verify_factory_identity(h):
+    """Verify module matches tools/cmis_factory.py CONFIG."""
     i2c_write(h, DEV, OFS_PAGE_SELECT, [0x00])
-    checks = [
-        (0,   0x19, "SFF8024 Identifier = OSFP 8X"),
-        (1,   0x50, "CMIS Revision = 5.0"),
-        (85,  0x03, "MediaType = passive copper"),
-        (86,  0x49, "HostInterfaceID = 800GBASE-CR8"),
-        (87,  0x01, "MediaInterfaceID = Copper cable"),
-        (88,  0x88, "HostLaneCount=8 / MediaLaneCount=8"),
-        (128, 0x19, "SFF8024IdentifierCopy = OSFP 8X"),
-        (211, 0x03, "FarEndConfiguration = 0x03"),
-        (222, 0x8C, "Page00h Checksum"),
-    ]
-    for offset, expect, desc in checks:
+    for offset, expect, desc in identity_checks():
         (val,) = i2c_read(h, DEV, offset, 1)
         assert val == expect, (
             f"byte{offset} ({desc}) 預期 {expect:#04x}, 讀到 {val:#04x}"
@@ -115,8 +107,8 @@ def verify_osfp800_identity(h):
 def main():
     h = open_dev()
     try:
-        print("[0] OSFP 800G page data 身分驗證")
-        verify_osfp800_identity(h)
+        print("[0] factory identity (tools/cmis_factory.py)")
+        verify_factory_identity(h)
         print("    OK")
 
         print("[1] page select 讀寫")

@@ -33,7 +33,7 @@
 
 ### 5. LPMode 開漏輸入與 Byte 247 狀態機 (LPWn Monitoring & W1C)
 * **機制**：`P0.0` (M_LPWn) 配置為 Digital OpenDrain Input (Latch High)，消除與主機端推挽輸出短路風險；主迴圈即時更新 Byte 247 (Bit 0 即時電平, Bit 4 轉態鎖定 Flag)，支援 Write-1-to-Clear (W1C)。
-* **OSFP 無 ModSel 特性**：OSFP Flat Memory 模組無 ModSel 硬體選通腳位，I2C Slave 恆常響應 `0xA0`。
+* **OSFP không có ModSelL**：1.6T OSFP DAC / OSFP Cable là cặp **một host master – một module slave**. Không có chân ModSelL để chọn module. I2C Slave luôn bật, luôn ACK địa chỉ `0xA0`. `P0.6` để NC (analog, skip crossbar).
 
 ---
 
